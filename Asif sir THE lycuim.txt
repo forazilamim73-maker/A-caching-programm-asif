@@ -1,0 +1,918 @@
+import { useState, useEffect, useRef } from "react";
+
+// ── Google Fonts ──────────────────────────────────────────────────────────────
+const FontLoader = () => (
+<style>{@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&family=DM+Sans:wght@300;400;500;600&family=Cinzel:wght@400;600;700&display=swap');}</style>
+);
+
+// ── Design tokens ─────────────────────────────────────────────────────────────
+const CSS = `
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+--gold: #C9A84C;
+--gold2: #E8C97A;
+--dark: #0B0C0E;
+--dark2: #111318;
+--dark3: #1A1D24;
+--mid: #252830;
+--text: #E8E4DC;
+--muted: #8A8680;
+--accent: #4A7FA5;
+--green: #4CAF78;
+--red: #C95A4A;
+--ff-display: 'Cinzel', serif;
+--ff-body: 'Cormorant Garamond', serif;
+--ff-ui: 'DM Sans', sans-serif;
+--ease: cubic-bezier(.25,.46,.45,.94);
+}
+html { scroll-behavior: smooth; }
+body { background: var(--dark); color: var(--text); font-family: var(--ff-ui); }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--dark2); }
+::-webkit-scrollbar-thumb { background: var(--gold); border-radius: 3px; }
+
+/* Splash */
+.splash { position:fixed; inset:0; background:var(--dark); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:9999; transition:opacity .8s var(--ease), visibility .8s; }
+.splash.hide { opacity:0; visibility:hidden; }
+.splash-logo { font-family:var(--ff-display); font-size:clamp(2rem,8vw,5.5rem); color:var(--gold); letter-spacing:.3em; text-transform:uppercase; animation:fadeUp 1.2s var(--ease) both; }
+.splash-sub { font-family:var(--ff-body); font-style:italic; color:var(--muted); font-size:1.1rem; margin-top:.5rem; letter-spacing:.2em; animation:fadeUp 1.2s .3s var(--ease) both; }
+.splash-line { width:120px; height:1px; background:linear-gradient(90deg,transparent,var(--gold),transparent); margin:1.5rem auto; animation:expand 1s .6s var(--ease) both; }
+.splash-bar { width:200px; height:2px; background:var(--dark3); border-radius:1px; margin-top:2rem; overflow:hidden; animation:fadeUp 1s .8s var(--ease) both; }
+.splash-bar-fill { height:100%; background:linear-gradient(90deg,var(--gold),var(--gold2)); border-radius:1px; animation:load 2s 1s var(--ease) forwards; width:0; }
+@keyframes load { to { width:100%; } }
+@keyframes expand { from{width:0} to{width:120px} }
+@keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:none} }
+
+/* Nav */
+.nav { position:fixed; top:0; left:0; right:0; z-index:100; padding:.9rem 2rem; display:flex; align-items:center; justify-content:space-between; background:rgba(11,12,14,.85); backdrop-filter:blur(12px); border-bottom:1px solid rgba(201,168,76,.15); }
+.nav-brand { font-family:var(--ff-display); font-size:1.1rem; color:var(--gold); letter-spacing:.25em; cursor:pointer; }
+.nav-links { display:flex; gap:1.5rem; align-items:center; }
+.nav-link { font-size:.8rem; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); cursor:pointer; transition:color .2s; padding:.3rem; position:relative; }
+.nav-link:hover, .nav-link.active { color:var(--gold); }
+.nav-link.active::after { content:''; position:absolute; bottom:-2px; left:0; right:0; height:1px; background:var(--gold); }
+.nav-btn { background:var(--gold); color:var(--dark); font-family:var(--ff-ui); font-size:.75rem; font-weight:600; letter-spacing:.1em; text-transform:uppercase; border:none; border-radius:2px; padding:.45rem 1rem; cursor:pointer; transition:background .2s; }
+.nav-btn:hover { background:var(--gold2); }
+
+/* Hero */
+.hero { min-height:100vh; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden; padding-top:4rem; }
+.hero-bg { position:absolute; inset:0; background:radial-gradient(ellipse 80% 60% at 50% 40%, rgba(201,168,76,.07) 0%, transparent 70%), linear-gradient(160deg,#0B0C0E 0%,#111318 50%,#0E1016 100%); }
+.hero-grid { position:absolute; inset:0; background-image:linear-gradient(rgba(201,168,76,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(201,168,76,.04) 1px,transparent 1px); background-size:60px 60px; }
+.hero-glow { position:absolute; top:20%; left:50%; transform:translateX(-50%); width:600px; height:600px; background:radial-gradient(circle,rgba(201,168,76,.06) 0%,transparent 70%); pointer-events:none; }
+.hero-content { position:relative; text-align:center; max-width:900px; padding:2rem; animation:fadeUp 1s .2s both; }
+.hero-eyebrow { font-family:var(--ff-ui); font-size:.75rem; letter-spacing:.35em; text-transform:uppercase; color:var(--gold); margin-bottom:1.5rem; }
+.hero-title { font-family:var(--ff-display); font-size:clamp(2.5rem,7vw,6rem); color:var(--text); line-height:1.05; letter-spacing:.05em; }
+.hero-title span { color:var(--gold); font-style:italic; display:block; }
+.hero-desc { font-family:var(--ff-body); font-size:1.25rem; color:var(--muted); margin:1.5rem auto; max-width:560px; line-height:1.7; }
+.hero-ctas { display:flex; gap:1rem; justify-content:center; flex-wrap:wrap; margin-top:2rem; }
+.btn-primary { background:var(--gold); color:var(--dark); font-weight:600; font-size:.85rem; letter-spacing:.1em; text-transform:uppercase; border:none; border-radius:2px; padding:.8rem 2rem; cursor:pointer; transition:all .25s; }
+.btn-primary:hover { background:var(--gold2); transform:translateY(-2px); box-shadow:0 8px 24px rgba(201,168,76,.3); }
+.btn-outline { background:transparent; color:var(--text); border:1px solid rgba(255,255,255,.2); font-size:.85rem; letter-spacing:.1em; text-transform:uppercase; border-radius:2px; padding:.8rem 2rem; cursor:pointer; transition:all .25s; }
+.btn-outline:hover { border-color:var(--gold); color:var(--gold); }
+.hero-stats { display:flex; gap:3rem; justify-content:center; margin-top:4rem; padding-top:3rem; border-top:1px solid rgba(201,168,76,.15); }
+.stat { text-align:center; }
+.stat-num { font-family:var(--ff-display); font-size:2rem; color:var(--gold); }
+.stat-label { font-size:.75rem; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin-top:.25rem; }
+
+/* Section */
+.section { padding:5rem 2rem; max-width:1200px; margin:0 auto; }
+.section-tag { font-size:.75rem; letter-spacing:.3em; text-transform:uppercase; color:var(--gold); margin-bottom:.75rem; }
+.section-title { font-family:var(--ff-display); font-size:clamp(1.8rem,4vw,3rem); color:var(--text); margin-bottom:1rem; }
+.section-sub { font-family:var(--ff-body); font-size:1.1rem; color:var(--muted); max-width:520px; line-height:1.7; }
+.divider { width:60px; height:2px; background:linear-gradient(90deg,var(--gold),transparent); margin:1.5rem 0; }
+
+/* Cards */
+.card { background:var(--dark2); border:1px solid rgba(201,168,76,.12); border-radius:4px; padding:1.75rem; transition:all .3s; }
+.card:hover { border-color:rgba(201,168,76,.35); transform:translateY(-4px); box-shadow:0 12px 40px rgba(0,0,0,.4); }
+.card-icon { font-size:1.5rem; margin-bottom:1rem; }
+.card-title { font-family:var(--ff-display); font-size:1.1rem; color:var(--text); margin-bottom:.5rem; letter-spacing:.05em; }
+.card-text { font-size:.85rem; color:var(--muted); line-height:1.6; }
+.grid-3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:1.25rem; margin-top:2.5rem; }
+.grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:1.5rem; }
+
+/* Feature strip */
+.features-strip { background:var(--dark2); border-top:1px solid rgba(201,168,76,.12); border-bottom:1px solid rgba(201,168,76,.12); padding:2rem; display:flex; gap:2rem; justify-content:center; flex-wrap:wrap; }
+.feat-item { display:flex; align-items:center; gap:.6rem; font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.feat-dot { width:6px; height:6px; border-radius:50%; background:var(--gold); }
+
+/* Search */
+.search-wrap { background:var(--dark2); border:1px solid rgba(201,168,76,.2); border-radius:4px; display:flex; overflow:hidden; max-width:640px; }
+.search-input { flex:1; background:transparent; border:none; outline:none; color:var(--text); font-family:var(--ff-ui); font-size:.95rem; padding:.9rem 1.25rem; }
+.search-input::placeholder { color:var(--muted); }
+.search-btn { background:var(--gold); border:none; color:var(--dark); font-weight:700; font-size:.8rem; letter-spacing:.1em; text-transform:uppercase; padding:.9rem 1.5rem; cursor:pointer; transition:background .2s; }
+.search-btn:hover { background:var(--gold2); }
+
+/* Table */
+.table-wrap { overflow-x:auto; border-radius:4px; border:1px solid rgba(201,168,76,.15); }
+table { width:100%; border-collapse:collapse; font-size:.85rem; }
+thead tr { background:rgba(201,168,76,.1); }
+th { text-align:left; padding:.9rem 1.25rem; font-family:var(--ff-ui); font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--gold); font-weight:600; white-space:nowrap; }
+td { padding:.85rem 1.25rem; border-bottom:1px solid rgba(201,168,76,.07); color:var(--text); vertical-align:middle; }
+tr:last-child td { border-bottom:none; }
+tr:hover td { background:rgba(201,168,76,.04); }
+.badge { display:inline-block; padding:.2rem .6rem; border-radius:2px; font-size:.72rem; font-weight:600; letter-spacing:.06em; }
+.badge-pass { background:rgba(76,175,120,.15); color:var(--green); }
+.badge-fail { background:rgba(201,90,74,.15); color:var(--red); }
+.badge-avg { background:rgba(74,127,165,.15); color:var(--accent); }
+.badge-gold { background:rgba(201,168,76,.15); color:var(--gold); }
+
+/* Profile card */
+.profile-card { background:var(--dark2); border:1px solid rgba(201,168,76,.15); border-radius:6px; overflow:hidden; }
+.profile-banner { height:80px; background:linear-gradient(135deg,var(--dark3),var(--mid)); position:relative; }
+.profile-banner::after { content:''; position:absolute; inset:0; background:linear-gradient(135deg,rgba(201,168,76,.15),transparent); }
+.profile-avatar { width:72px; height:72px; border-radius:50%; border:3px solid var(--gold); background:var(--mid); margin:-36px auto 0; position:relative; z-index:1; display:flex; align-items:center; justify-content:center; font-family:var(--ff-display); font-size:1.5rem; color:var(--gold); overflow:hidden; }
+.profile-avatar img { width:100%; height:100%; object-fit:cover; }
+.profile-body { padding:1rem 1.5rem 1.5rem; text-align:center; }
+.profile-name { font-family:var(--ff-display); font-size:1.15rem; color:var(--text); margin-top:.5rem; }
+.profile-role { font-size:.75rem; letter-spacing:.12em; text-transform:uppercase; color:var(--gold); margin-top:.2rem; }
+.profile-bio { font-family:var(--ff-body); font-size:.95rem; color:var(--muted); margin:.75rem 0; line-height:1.6; }
+.profile-stats { display:flex; gap:1rem; justify-content:center; margin-top:1rem; padding-top:1rem; border-top:1px solid rgba(201,168,76,.1); }
+.p-stat { text-align:center; }
+.p-stat-num { font-family:var(--ff-display); font-size:1.2rem; color:var(--gold); }
+.p-stat-lbl { font-size:.7rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
+
+/* Progress bar */
+.progress-bar { background:var(--dark3); border-radius:2px; height:6px; overflow:hidden; margin-top:.3rem; }
+.progress-fill { height:100%; border-radius:2px; background:linear-gradient(90deg,var(--gold),var(--gold2)); transition:width .6s var(--ease); }
+
+/* Modal / overlay */
+.overlay { position:fixed; inset:0; background:rgba(0,0,0,.8); backdrop-filter:blur(6px); z-index:200; display:flex; align-items:center; justify-content:center; padding:1.5rem; animation:fadeIn .25s; }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+.modal { background:var(--dark2); border:1px solid rgba(201,168,76,.25); border-radius:6px; width:100%; max-width:520px; padding:2rem; position:relative; animation:slideUp .3s var(--ease); }
+@keyframes slideUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:none} }
+.modal-close { position:absolute; top:1rem; right:1rem; background:none; border:none; color:var(--muted); font-size:1.2rem; cursor:pointer; transition:color .2s; }
+.modal-close:hover { color:var(--text); }
+.modal-title { font-family:var(--ff-display); font-size:1.4rem; color:var(--text); margin-bottom:1.25rem; }
+
+/* Forms */
+.form-group { margin-bottom:1rem; }
+.form-label { font-size:.75rem; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); display:block; margin-bottom:.35rem; }
+.form-input { width:100%; background:var(--dark3); border:1px solid rgba(201,168,76,.2); border-radius:3px; color:var(--text); font-family:var(--ff-ui); font-size:.9rem; padding:.75rem 1rem; outline:none; transition:border-color .2s; }
+.form-input:focus { border-color:var(--gold); }
+.form-input::placeholder { color:var(--muted); }
+.form-textarea { resize:vertical; min-height:90px; }
+.pin-wrap { display:flex; gap:.75rem; justify-content:center; margin:1rem 0; }
+.pin-box { width:48px; height:56px; background:var(--dark3); border:1px solid rgba(201,168,76,.2); border-radius:4px; color:var(--text); font-size:1.4rem; text-align:center; font-family:var(--ff-display); outline:none; transition:border-color .2s; }
+.pin-box:focus { border-color:var(--gold); }
+
+/* Teacher dash */
+.teacher-sidebar { width:220px; flex-shrink:0; background:var(--dark2); border-right:1px solid rgba(201,168,76,.12); padding:1.5rem 0; }
+.teacher-main { flex:1; padding:1.5rem; overflow:auto; }
+.teacher-layout { display:flex; min-height:calc(100vh - 60px); }
+.sidebar-link { display:flex; align-items:center; gap:.75rem; padding:.65rem 1.5rem; font-size:.82rem; color:var(--muted); cursor:pointer; transition:all .2s; }
+.sidebar-link:hover, .sidebar-link.active { color:var(--gold); background:rgba(201,168,76,.06); border-left:2px solid var(--gold); }
+.sidebar-icon { font-size:1rem; width:20px; text-align:center; }
+
+/* Tabs */
+.tabs { display:flex; gap:.25rem; border-bottom:1px solid rgba(201,168,76,.15); margin-bottom:2rem; }
+.tab { padding:.65rem 1.25rem; font-size:.8rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; transition:all .2s; }
+.tab:hover { color:var(--text); }
+.tab.active { color:var(--gold); border-bottom-color:var(--gold); }
+
+/* Misc */
+.tag { display:inline-block; padding:.15rem .6rem; background:rgba(201,168,76,.1); color:var(--gold); border-radius:2px; font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; }
+.notice { background:rgba(201,168,76,.06); border:1px solid rgba(201,168,76,.2); border-radius:4px; padding:1rem 1.25rem; font-size:.85rem; color:var(--muted); }
+.avatar-upload { position:relative; cursor:pointer; }
+.avatar-upload input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+.avatar-overlay { position:absolute; inset:0; border-radius:50%; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; opacity:0; transition:opacity .2s; font-size:.65rem; color:#fff; text-align:center; }
+.avatar-upload:hover .avatar-overlay { opacity:1; }
+
+/* Announcements */
+.announce-item { background:var(--dark2); border-left:3px solid var(--gold); border-radius:0 4px 4px 0; padding:1rem 1.25rem; margin-bottom:.75rem; }
+.announce-date { font-size:.72rem; color:var(--muted); letter-spacing:.06em; }
+.announce-title { font-family:var(--ff-display); font-size:1rem; color:var(--text); margin:.25rem 0 .3rem; }
+.announce-body { font-size:.83rem; color:var(--muted); line-height:1.6; }
+
+/* Scroll reveal */
+.reveal { opacity:0; transform:translateY(28px); transition:opacity .7s var(--ease),transform .7s var(--ease); }
+.reveal.visible { opacity:1; transform:none; }
+
+@media(max-width:768px){
+.hero-stats { gap:1.5rem; }
+.nav-links { gap:.8rem; }
+.teacher-sidebar { display:none; }
+}
+`;
+
+// ── Sample Data ───────────────────────────────────────────────────────────────
+const STUDENTS = [
+{ id:1, name:"Ayesha Rahman", roll:"LYC-001", class:"Grade 11-A", math:88, sci:92, eng:79, hist:85, art:91, gpa:3.7, status:"Pass", photo:null },
+{ id:2, name:"Bilal Hussain", roll:"LYC-002", class:"Grade 11-A", math:73, sci:68, eng:82, hist:77, art:65, gpa:3.1, status:"Pass", photo:null },
+{ id:3, name:"Fatima Noor", roll:"LYC-003", class:"Grade 11-B", math:95, sci:97, eng:91, hist:89, art:93, gpa:3.9, status:"Pass", photo:null },
+{ id:4, name:"Hamza Malik", roll:"LYC-004", class:"Grade 10-A", math:55, sci:61, eng:48, hist:52, art:70, gpa:2.2, status:"Fail", photo:null },
+{ id:5, name:"Iqra Siddiqui", roll:"LYC-005", class:"Grade 10-B", math:80, sci:78, eng:84, hist:82, art:87, gpa:3.5, status:"Pass", photo:null },
+{ id:6, name:"Junaid Ahmed", roll:"LYC-006", class:"Grade 12-A", math:91, sci:88, eng:93, hist:90, art:86, gpa:3.8, status:"Pass", photo:null },
+{ id:7, name:"Kiran Aslam", roll:"LYC-007", class:"Grade 12-B", math:62, sci:69, eng:74, hist:66, art:71, gpa:2.9, status:"Pass", photo:null },
+{ id:8, name:"Layla Qureshi", roll:"LYC-008", class:"Grade 9-A", math:84, sci:79, eng:88, hist:81, art:90, gpa:3.6, status:"Pass", photo:null },
+];
+
+const TEACHERS = [
+{ id:1, name:"Dr. Saima Tariq", subject:"Mathematics & Sciences", pin:"1234", bio:"PhD in Applied Mathematics from Punjab University. 12 years of classroom excellence.", exp:"12 yrs", classes:4, students:120, photo:null },
+{ id:2, name:"Prof. Arif Butt", subject:"Literature & English", pin:"5678", bio:"Published author and former lecturer at Lahore Grammar School. Passionate about language.", exp:"9 yrs", classes:3, students:90, photo:null },
+{ id:3, name:"Ms. Hina Raza", subject:"History & Social Studies", pin:"9012", bio:"MA History from Quaid-i-Azam University. Specialises in subcontinent history.", exp:"7 yrs", classes:3, students:85, photo:null },
+{ id:4, name:"Mr. Zain Akhtar", subject:"Arts & Creative Design", pin:"3456", bio:"Studied fine arts at NCA Lahore. Brings creativity into every lesson.", exp:"5 yrs", classes:2, students:60, photo:null },
+];
+
+const ANNOUNCEMENTS = [
+{ id:1, date:"10 May 2026", title:"Mid-Term Examinations Schedule Released", body:"The mid-term exams for all grades will commence on 25 May 2026. Timetables are available in the Results portal." },
+{ id:2, date:"05 May 2026", title:"Annual Science Exhibition 2026", body:"Students are invited to submit project proposals for the annual science exhibition by 18 May." },
+{ id:3, date:"28 Apr 2026", title:"Parent-Teacher Conference — June 2026", body:"PTMs will be held on June 7th. Parents may book their slot through the school office." },
+];
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const grade = (n) => n>=90?"A+":n>=80?"A":n>=70?"B":n>=60?"C":n>=50?"D":"F";
+const avg = (s) => Math.round((s.math+s.sci+s.eng+s.hist+s.art)/5);
+const initials = (name) => name.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
+
+function Avatar({ photo, name, size=72, gold=false }) {
+const style = { width:size, height:size, borderRadius:"50%", border:${size>50?3:2}px solid ${gold?"var(--gold)":"rgba(201,168,76,.4)"}, background:"var(--mid)", display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"var(--ff-display)", fontSize:size*0.28, color:"var(--gold)", overflow:"hidden", flexShrink:0 };
+return (
+<div style={style}>
+{photo ? <img src={photo} alt={name} style={{width:"100%",height:"100%",objectFit:"cover"}} /> : initials(name)}
+</div>
+);
+}
+
+function ProgressSubject({ label, value }) {
+const color = value>=80?"var(--green)":value>=60?"var(--gold)":"var(--red)";
+return (
+<div style={{marginBottom:".6rem"}}>
+<div style={{display:"flex",justifyContent:"space-between",fontSize:".78rem",marginBottom:".2rem"}}>
+<span style={{color:"var(--muted)"}}>{label}</span>
+<span style={{color,fontWeight:600}}>{value}% ({grade(value)})</span>
+</div>
+<div className="progress-bar"><div className="progress-fill" style={{width:${value}%,background:linear-gradient(90deg,${color},${color}88)`}} /></div>
+</div>
+);
+}
+
+// ── PAGES ─────────────────────────────────────────────────────────────────────
+
+// HOME
+function HomePage({ navigate }) {
+const features = [
+{ icon:"📊", title:"Live Progress Tracking", text:"Real-time grade updates, subject-wise analytics, and GPA trends visible to every enrolled student." },
+{ icon:"🏆", title:"Achievement Boards", text:"Recognise excellence with dynamic leaderboards and personalised achievement badges." },
+{ icon:"📋", title:"Instant Result Search", text:"Search any student's complete result sheet in seconds — by name, roll number, or class." },
+{ icon:"👤", title:"Student Profiles", text:"Each student maintains a personalised profile with bio, photo, academic history, and goals." },
+{ icon:"🎓", title:"Teacher Portal", text:"Secure PIN-protected teacher access for managing marks, attendance, and announcements." },
+{ icon:"📣", title:"Announcements Board", text:"School-wide notices, event calendars, and exam schedules all in one place." },
+ ];
+return (
+<>
+{/* Hero */}
+<div className="hero">
+<div className="hero-bg" />
+<div className="hero-grid" />
+<div className="hero-glow" />
+<div className="hero-content">
+<p className="hero-eyebrow">Established in Excellence · Since 2010</p>
+<h1 className="hero-title">THE<span>LYCIUM</span></h1>
+<p className="hero-desc">A prestigious academic platform where knowledge meets progress. Every student's journey, beautifully measured.</p>
+<div className="hero-ctas">
+<button className="btn-primary" onClick={()=>navigate("search")}>Find My Results</button>
+<button className="btn-outline" onClick={()=>navigate("about")}>About The Lycium</button>
+</div>
+<div className="hero-stats">
+<div className="stat"><div className="stat-num">1,200+</div><div className="stat-label">Students Enrolled</div></div>
+<div className="stat"><div className="stat-num">98%</div><div className="stat-label">Pass Rate</div></div>
+<div className="stat"><div className="stat-num">42</div><div className="stat-label">Faculty Members</div></div>
+<div className="stat"><div className="stat-num">16</div><div className="stat-label">Years of Excellence</div></div>
+</div>
+</div>
+</div>
+
+{/* Feature strip */}
+<div className="features-strip">
+{["Student Profiles","Result Portal","Teacher Access","Live Analytics","Announcements","Academic Records"].map(f=>(
+<div key={f} className="feat-item"><div className="feat-dot"/>{f}</div>
+))}
+</div>
+
+{/* Features */}
+<div className="section">
+<p className="section-tag">Platform Features</p>
+<h2 className="section-title">Everything a Scholar Needs</h2>
+<div className="divider"/>
+<p className="section-sub">The Lycium portal is built for students, teachers and administration — bringing every academic record to your fingertips.</p>
+<div className="grid-3">
+{features.map(f=>(
+<div key={f.title} className="card reveal">
+<div className="card-icon">{f.icon}</div>
+<div className="card-title">{f.title}</div>
+<p className="card-text">{f.text}</p>
+</div>
+))}
+</div>
+</div>
+
+{/* Quick links */}
+<div style={{background:"var(--dark2)",borderTop:"1px solid rgba(201,168,76,.1)",borderBottom:"1px solid rgba(201,168,76,.1)",padding:"3rem 2rem"}}>
+<div style={{maxWidth:"1200px",margin:"0 auto",display:"flex",gap:"1.5rem",flexWrap:"wrap",justifyContent:"center"}}>
+{[
+{label:"Search Results",icon:"🔍",page:"search"},
+{label:"Student Login",icon:"🎓",page:"students"},
+{label:"Teacher Portal",icon:"📝",page:"teacher-login"},
+{label:"Faculty",icon:"👩‍🏫",page:"teachers"},
+{label:"About Us",icon:"🏛",page:"about"},
+ ].map(l=>(
+<button key={l.label} onClick={()=>navigate(l.page)} style={{background:"var(--dark3)",border:"1px solid rgba(201,168,76,.2)",borderRadius:"4px",padding:"1.2rem 2rem",cursor:"pointer",color:"var(--text)",display:"flex",alignItems:"center",gap:".6rem",fontSize:".85rem",letterSpacing:".06em",transition:"all .25s"}} onMouseEnter={e=>{e.currentTarget.style.borderColor="var(--gold)";e.currentTarget.style.color="var(--gold)";}} onMouseLeave={e=>{e.currentTarget.style.borderColor="rgba(201,168,76,.2)";e.currentTarget.style.color="var(--text)";}}>
+<span style={{fontSize:"1.2rem"}}>{l.icon}</span>{l.label}
+</button>
+))}
+</div>
+</div>
+
+{/* Announcements preview */}
+<div className="section">
+<p className="section-tag">Latest News</p>
+<h2 className="section-title">Announcements</h2>
+<div className="divider"/>
+{ANNOUNCEMENTS.map(a=>(
+<div key={a.id} className="announce-item reveal">
+<div className="announce-date">{a.date}</div>
+<div className="announce-title">{a.title}</div>
+<div className="announce-body">{a.body}</div>
+</div>
+))}
+</div>
+</>
+);
+}
+
+// SEARCH RESULTS
+function SearchPage() {
+const [q, setQ] = useState("");
+const [selected, setSelected] = useState(null);
+const filtered = STUDENTS.filter(s =>
+s.name.toLowerCase().includes(q.toLowerCase()) ||
+s.roll.toLowerCase().includes(q.toLowerCase()) ||
+s.class.toLowerCase().includes(q.toLowerCase())
+);
+return (
+<div className="section" style={{paddingTop:"5rem",maxWidth:"1100px"}}>
+<p className="section-tag">Academic Records</p>
+<h2 className="section-title">Search Student Results</h2>
+<div className="divider"/>
+<p className="section-sub" style={{marginBottom:"1.5rem"}}>Enter a student name, roll number, or class to instantly retrieve results.</p>
+
+<div className="search-wrap" style={{marginBottom:"2rem"}}>
+<input className="search-input" placeholder="Search by name, roll no., or class…" value={q} onChange={e=>setQ(e.target.value)} />
+<button className="search-btn">Search</button>
+</div>
+
+<div className="table-wrap">
+<table>
+<thead>
+<tr>
+<th>#</th><th>Student</th><th>Roll No.</th><th>Class</th><th>Math</th><th>Science</th><th>English</th><th>History</th><th>Arts</th><th>Avg%</th><th>GPA</th><th>Status</th><th>Detail</th>
+</tr>
+</thead>
+<tbody>
+{filtered.map((s,i)=>(
+<tr key={s.id}>
+<td style={{color:"var(--muted)"}}>{i+1}</td>
+<td>
+<div style={{display:"flex",alignItems:"center",gap:".6rem"}}>
+<Avatar name={s.name} photo={s.photo} size={32}/>
+<span style={{fontFamily:"var(--ff-body)",fontSize:".95rem"}}>{s.name}</span>
+</div>
+</td>
+<td><span className="tag">{s.roll}</span></td>
+<td style={{color:"var(--muted)"}}>{s.class}</td>
+<td><span style={{color:s.math>=70?"var(--green)":"var(--red)"}}>{s.math}</span></td>
+<td><span style={{color:s.sci>=70?"var(--green)":"var(--red)"}}>{s.sci}</span></td>
+<td><span style={{color:s.eng>=70?"var(--green)":"var(--red)"}}>{s.eng}</span></td>
+<td><span style={{color:s.hist>=70?"var(--green)":"var(--red)"}}>{s.hist}</span></td>
+<td><span style={{color:s.art>=70?"var(--green)":"var(--red)"}}>{s.art}</span></td>
+<td><strong style={{color:"var(--gold)"}}>{avg(s)}%</strong></td>
+<td><span className={badge${s.gpa>=3.5?"badge-gold":s.gpa>=2.5?"badge-avg":"badge-fail"}}&gt;{s.gpa}&lt;/span&gt;&lt;/td&gt; &lt;td&gt;&lt;span className={badge ${s.status==="Pass"?"badge-pass":"badge-fail"}}>{s.status}</span></td>
+<td><button onClick={()=>setSelected(s)} style={{background:"none",border:"1px solid rgba(201,168,76,.3)",borderRadius:"2px",color:"var(--gold)",padding:".25rem .6rem",cursor:"pointer",fontSize:".72rem",letterSpacing:".06em"}}>View</button></td>
+</tr>
+))}
+{filtered.length===0 && <tr><td colSpan={13} style={{textAlign:"center",padding:"2rem",color:"var(--muted)"}}>No results found. Try a different search.</td></tr>}
+</tbody>
+</table>
+</div>
+
+{/* Detail Modal */}
+{selected && (
+<div className="overlay" onClick={()=>setSelected(null)}>
+<div className="modal" onClick={e=>e.stopPropagation()}>
+<button className="modal-close" onClick={()=>setSelected(null)}>✕</button>
+<div style={{display:"flex",alignItems:"center",gap:"1rem",marginBottom:"1.25rem"}}>
+<Avatar name={selected.name} photo={selected.photo} size={56} gold/>
+<div>
+<div className="modal-title" style={{marginBottom:".1rem"}}>{selected.name}</div>
+<div style={{display:"flex",gap:".5rem",flexWrap:"wrap"}}>
+<span className="tag">{selected.roll}</span>
+<span className="tag">{selected.class}</span>
+<span className={badge${selected.status==="Pass"?"badge-pass":"badge-fail"}`}>{selected.status}</span>
+</div>
+</div>
+</div>
+<ProgressSubject label="Mathematics" value={selected.math}/>
+<ProgressSubject label="Science" value={selected.sci}/>
+<ProgressSubject label="English" value={selected.eng}/>
+<ProgressSubject label="History" value={selected.hist}/>
+<ProgressSubject label="Arts" value={selected.art}/>
+<div style={{display:"flex",gap:"1.5rem",marginTop:"1rem",paddingTop:"1rem",borderTop:"1px solid rgba(201,168,76,.1)"}}>
+<div className="p-stat"><div className="p-stat-num">{avg(selected)}%</div><div className="p-stat-lbl">Average</div></div>
+<div className="p-stat"><div className="p-stat-num">{selected.gpa}</div><div className="p-stat-lbl">GPA</div></div>
+<div className="p-stat"><div className="p-stat-num">{grade(avg(selected))}</div><div className="p-stat-lbl">Grade</div></div>
+</div>
+</div>
+</div>
+)}
+</div>
+);
+}
+
+// STUDENTS LIST + PROFILE
+function StudentsPage() {
+const [q, setQ] = useState("");
+const [selected, setSelected] = useState(null);
+const [editMode, setEditMode] = useState(false);
+const [editData, setEditData] = useState({});
+
+const filtered = STUDENTS.filter(s => s.name.toLowerCase().includes(q.toLowerCase()) || s.class.toLowerCase().includes(q.toLowerCase()));
+
+const openProfile = (s) => { setSelected(s); setEditData({ bio: s.bio||"", goals: s.goals||"" }); };
+
+return (
+<div className="section" style={{paddingTop:"5rem"}}>
+<p className="section-tag">Student Directory</p>
+<h2 className="section-title">Student Profiles</h2>
+<div className="divider"/>
+<p className="section-sub" style={{marginBottom:"1.5rem"}}>Browse all enrolled students. Click any profile to view full academic details and personal portfolio.</p>
+
+<div className="search-wrap" style={{marginBottom:"2rem",maxWidth:"420px"}}>
+<input className="search-input" placeholder="Search students…" value={q} onChange={e=>setQ(e.target.value)}/>
+<button className="search-btn">Go</button>
+</div>
+
+<div className="grid-3">
+{filtered.map(s=>(
+<div key={s.id} className="profile-card reveal" style={{cursor:"pointer"}} onClick={()=>openProfile(s)}>
+<div className="profile-banner"/>
+<div style={{display:"flex",justifyContent:"center"}}>
+<Avatar name={s.name} photo={s.photo} size={72} gold/>
+</div>
+<div className="profile-body">
+<div className="profile-name">{s.name}</div>
+<div className="profile-role">{s.class} · {s.roll}</div>
+<div style={{marginTop:".8rem"}}>
+<ProgressSubject label="Avg. Score" value={avg(s)}/>
+</div>
+<div className="profile-stats">
+<div className="p-stat"><div className="p-stat-num">{s.gpa}</div><div className="p-stat-lbl">GPA</div></div>
+<div className="p-stat"><div className="p-stat-num">{grade(avg(s))}</div><div className="p-stat-lbl">Grade</div></div>
+<div className="p-stat"><div className="p-stat-num"><span className={badge ${s.status==="Pass"?"badge-pass":"badge-fail"}`}>{s.status}</span></div><div className="p-stat-lbl"> </div></div>
+</div>
+</div>
+</div>
+))}
+</div>
+
+{/* Profile Modal */}
+{selected && (
+<div className="overlay" onClick={()=>{setSelected(null);setEditMode(false);}}>
+<div className="modal" style={{maxWidth:"580px"}} onClick={e=>e.stopPropagation()}>
+<button className="modal-close" onClick={()=>{setSelected(null);setEditMode(false);}}>✕</button>
+<div style={{display:"flex",alignItems:"flex-start",gap:"1rem",marginBottom:"1.25rem"}}>
+<div className="avatar-upload" style={{position:"relative"}}>
+<Avatar name={selected.name} photo={selected.photo} size={72} gold/>
+<div className="avatar-overlay" style={{position:"absolute",inset:0,borderRadius:"50%",background:"rgba(0,0,0,.55)",display:"flex",alignItems:"center",justifyContent:"center",opacity:0,transition:"opacity .2s",fontSize:".6rem",color:"#fff",textAlign:"center",cursor:"pointer"}} onMouseEnter={e=>e.currentTarget.style.opacity=1} onMouseLeave={e=>e.currentTarget.style.opacity=0}>📷 Change</div>
+</div>
+<div style={{flex:1}}>
+<div style={{fontFamily:"var(--ff-display)",fontSize:"1.3rem",color:"var(--text)"}}>{selected.name}</div>
+<div style={{display:"flex",gap:".5rem",marginTop:".3rem",flexWrap:"wrap"}}>
+<span className="tag">{selected.roll}</span><span className="tag">{selected.class}</span>
+</div>
+</div>
+<button onClick={()=>setEditMode(!editMode)} style={{background:"none",border:"1px solid rgba(201,168,76,.3)",borderRadius:"2px",color:"var(--gold)",padding:".3rem .7rem",cursor:"pointer",fontSize:".72rem"}}>
+{editMode?"Save":"Edit Profile"}
+</button>
+</div>
+
+{editMode ? (
+<>
+<div className="form-group">
+<label className="form-label">About Me</label>
+<textarea className="form-input form-textarea" value={editData.bio} onChange={e=>setEditData({...editData,bio:e.target.value})} placeholder="Write a short bio…"/>
+</div>
+<div className="form-group">
+<label className="form-label">Academic Goals</label>
+<input className="form-input" value={editData.goals} onChange={e=>setEditData({...editData,goals:e.target.value})} placeholder="Your goal this year…"/>
+</div>
+</>
+) : (
+<>
+<p style={{fontFamily:"var(--ff-body)",color:"var(--muted)",fontSize:".95rem",lineHeight:1.7,marginBottom:".75rem"}}>{editData.bio||"No bio added yet. Click Edit Profile to introduce yourself."}</p>
+{editData.goals && <p style={{fontSize:".82rem",color:"var(--accent)"}}>🎯 Goal: {editData.goals}</p>}
+</>
+)}
+
+<div style={{marginTop:"1rem"}}>
+<ProgressSubject label="Mathematics" value={selected.math}/>
+<ProgressSubject label="Science" value={selected.sci}/>
+<ProgressSubject label="English" value={selected.eng}/>
+<ProgressSubject label="History" value={selected.hist}/>
+<ProgressSubject label="Arts" value={selected.art}/>
+</div>
+<div style={{display:"flex",gap:"1.5rem",marginTop:"1rem",paddingTop:"1rem",borderTop:"1px solid rgba(201,168,76,.1)"}}>
+<div className="p-stat"><div className="p-stat-num">{avg(selected)}%</div><div className="p-stat-lbl">Average</div></div>
+<div className="p-stat"><div className="p-stat-num">{selected.gpa}</div><div className="p-stat-lbl">GPA</div></div>
+<div className="p-stat"><div className="p-stat-num">{grade(avg(selected))}</div><div className="p-stat-lbl">Grade</div></div>
+<div className="p-stat"><div className="p-stat-num"><span className={badge${selected.status==="Pass"?"badge-pass":"badge-fail"}`}>{selected.status}</span></div><div className="p-stat-lbl"> </div></div>
+</div>
+</div>
+</div>
+)}
+</div>
+);
+}
+
+// TEACHERS PAGE
+function TeachersPage({ navigate }) {
+const [selected, setSelected] = useState(null);
+return (
+<div className="section" style={{paddingTop:"5rem"}}>
+<p className="section-tag">Our Faculty</p>
+<h2 className="section-title">Meet the Teachers</h2>
+<div className="divider"/>
+<p className="section-sub" style={{marginBottom:"2rem"}}>The Lycium's faculty is comprised of distinguished scholars committed to nurturing every student's potential.</p>
+<div className="grid-2">
+{TEACHERS.map(t=>(
+<div key={t.id} className="profile-card reveal" style={{cursor:"pointer"}} onClick={()=>setSelected(t)}>
+<div className="profile-banner"/>
+<div style={{display:"flex",justifyContent:"center"}}><Avatar name={t.name} photo={t.photo} size={80} gold/></div>
+<div className="profile-body">
+<div className="profile-name">{t.name}</div>
+<div className="profile-role">{t.subject}</div>
+<p className="profile-bio">{t.bio}</p>
+<div className="profile-stats">
+<div className="p-stat"><div className="p-stat-num">{t.exp}</div><div className="p-stat-lbl">Experience</div></div>
+<div className="p-stat"><div className="p-stat-num">{t.classes}</div><div className="p-stat-lbl">Classes</div></div>
+<div className="p-stat"><div className="p-stat-num">{t.students}</div><div className="p-stat-lbl">Students</div></div>
+</div>
+</div>
+</div>
+))}
+</div>
+<div style={{textAlign:"center",marginTop:"2.5rem"}}>
+<button className="btn-primary" onClick={()=>navigate("teacher-login")}>Teacher Portal →</button>
+</div>
+
+{selected && (
+<div className="overlay" onClick={()=>setSelected(null)}>
+<div className="modal" onClick={e=>e.stopPropagation()}>
+<button className="modal-close" onClick={()=>setSelected(null)}>✕</button>
+<div style={{display:"flex",gap:"1rem",alignItems:"flex-start",marginBottom:"1rem"}}>
+<Avatar name={selected.name} photo={selected.photo} size={72} gold/>
+<div>
+<div style={{fontFamily:"var(--ff-display)",fontSize:"1.3rem",color:"var(--text)"}}>{selected.name}</div>
+<div style={{color:"var(--gold)",fontSize:".8rem",letterSpacing:".1em",textTransform:"uppercase",marginTop:".2rem"}}>{selected.subject}</div>
+</div>
+</div>
+<p style={{fontFamily:"var(--ff-body)",color:"var(--muted)",fontSize:"1rem",lineHeight:1.7,marginBottom:"1rem"}}>{selected.bio}</p>
+<div style={{display:"flex",gap:"1.5rem",paddingTop:"1rem",borderTop:"1px solid rgba(201,168,76,.1)"}}>
+<div className="p-stat"><div className="p-stat-num">{selected.exp}</div><div className="p-stat-lbl">Experience</div></div>
+<div className="p-stat"><div className="p-stat-num">{selected.classes}</div><div className="p-stat-lbl">Classes</div></div>
+<div className="p-stat"><div className="p-stat-num">{selected.students}</div><div className="p-stat-lbl">Students</div></div>
+</div>
+</div>
+</div>
+)}
+</div>
+);
+}
+
+// TEACHER LOGIN
+function TeacherLoginPage({ navigate }) {
+const [pin, setPin] = useState(["","","",""]);
+const [error, setError] = useState("");
+const refs = [useRef(),useRef(),useRef(),useRef()];
+
+const handlePin = (i, val) => {
+if (!/^\d?$`/.test(val)) return;
+const p = [...pin]; p[i]=val; setPin(p);
+if (val && i<3) refs[i+1].current.focus();
+};
+const tryLogin = () => {
+const code = pin.join("");
+const teacher = TEACHERS.find(t=>t.pin===code);
+if (teacher) { navigate("teacher-dashboard", teacher); }
+else { setError("Invalid PIN. Please try again."); setPin(["","","",""]); refs[0].current.focus(); }
+};
+
+return (
+<div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",padding:"2rem",paddingTop:"5rem"}}>
+<div className="modal" style={{maxWidth:"400px"}}>
+<div style={{textAlign:"center",marginBottom:"1.5rem"}}>
+<div style={{fontSize:"2rem",marginBottom:".5rem"}}>🔐</div>
+<div className="modal-title" style={{fontSize:"1.6rem",textAlign:"center",marginBottom:".25rem"}}>Teacher Portal</div>
+<p style={{color:"var(--muted)",fontSize:".85rem"}}>Enter your 4-digit secure PIN to access your dashboard.</p>
+</div>
+<div className="pin-wrap">
+{pin.map((v,i)=>(
+<input key={i} ref={refs[i]} className="pin-box" type="password" maxLength={1} value={v} onChange={e=>handlePin(i,e.target.value)} onKeyDown={e=>{ if(e.key==="Backspace"&&!v&&i>0) refs[i-1].current.focus(); if(e.key==="Enter") tryLogin(); }}/>
+))}
+</div>
+{error && <p style={{color:"var(--red)",fontSize:".8rem",textAlign:"center",marginBottom:"1rem"}}>{error}</p>}
+<button className="btn-primary" style={{width:"100%"}} onClick={tryLogin}>Access Dashboard</button>
+<p style={{textAlign:"center",marginTop:"1rem",fontSize:".75rem",color:"var(--muted)"}}>Demo PINs: 1234 · 5678 · 9012 · 3456</p>
+</div>
+</div>
+);
+}
+
+// TEACHER DASHBOARD
+function TeacherDashboard({ teacher, navigate }) {
+const [activeTab, setActiveTab] = useState("overview");
+const [editTeacher, setEditTeacher] = useState({...teacher});
+const [students, setStudents] = useState(STUDENTS);
+const [editStudent, setEditStudent] = useState(null);
+const [editMarks, setEditMarks] = useState({});
+const [saved, setSaved] = useState(false);
+
+const save = () => { setSaved(true); setTimeout(()=>setSaved(false),2000); };
+
+const sideLinks = [
+{id:"overview",icon:"📊",label:"Overview"},
+{id:"results", icon:"📋",label:"Manage Results"},
+{id:"profile", icon:"👤",label:"My Profile"},
+{id:"announce", icon:"📣",label:"Announcements"},
+ ];
+
+return (
+<div style={{paddingTop:"60px",minHeight:"100vh"}}>
+<div className="teacher-layout">
+{/* Sidebar */}
+<div className="teacher-sidebar">
+<div style={{padding:"1rem 1.5rem 1.5rem",borderBottom:"1px solid rgba(201,168,76,.1)"}}>
+<div style={{display:"flex",flexDirection:"column",alignItems:"center",textAlign:"center",gap:".5rem"}}>
+<Avatar name={editTeacher.name} photo={editTeacher.photo} size={60} gold/>
+<div style={{fontFamily:"var(--ff-display)",fontSize:".95rem",color:"var(--text)",lineHeight:1.2}}>{editTeacher.name}</div>
+<div style={{fontSize:".7rem",color:"var(--gold)",letterSpacing:".08em",textTransform:"uppercase"}}>{editTeacher.subject}</div>
+</div>
+</div>
+{sideLinks.map(l=>(
+<div key={l.id} className={sidebar-link${activeTab===l.id?"active":""}`} onClick={()=>setActiveTab(l.id)}>
+<span className="sidebar-icon">{l.icon}</span>{l.label}
+</div>
+))}
+<div className="sidebar-link" style={{marginTop:"auto"}} onClick={()=>navigate("home")}>
+<span className="sidebar-icon">🚪</span>Sign Out
+</div>
+</div>
+
+{/* Main /}
+<div className="teacher-main">
+{/ Overview */}
+{activeTab==="overview" && (
+<>
+<h2 style={{fontFamily:"var(--ff-display)",fontSize:"1.6rem",color:"var(--text)",marginBottom:".25rem"}}>Welcome, {editTeacher.name.split(" ")[0]}</h2>
+<p style={{color:"var(--muted)",fontSize:".85rem",marginBottom:"1.5rem"}}>Here's a snapshot of your academic dashboard.</p>
+<div className="grid-3" style={{marginTop:0}}>
+{[["Classes","📚",editTeacher.classes],["Students","🎓",editTeacher.students],["Pass Rate","✅","94%"]].map(([l,ic,v])=>(
+<div key={l} className="card" style={{display:"flex",alignItems:"center",gap:"1rem"}}>
+<div style={{fontSize:"1.8rem"}}>{ic}</div>
+<div><div style={{fontFamily:"var(--ff-display)",fontSize:"1.6rem",color:"var(--gold)"}}>{v}</div><div style={{fontSize:".75rem",textTransform:"uppercase",letterSpacing:".08em",color:"var(--muted)"}}>{l}</div></div>
+</div>
+))}
+</div>
+<h3 style={{fontFamily:"var(--ff-display)",fontSize:"1.1rem",color:"var(--text)",margin:"2rem 0 .75rem"}}>Student Performance Overview</h3>
+<div className="table-wrap">
+<table>
+<thead><tr><th>Student</th><th>Class</th><th>Average</th><th>GPA</th><th>Status</th></tr></thead>
+<tbody>
+{students.map(s=>(
+<tr key={s.id}>
+<td style={{fontFamily:"var(--ff-body)"}}>{s.name}</td>
+<td style={{color:"var(--muted)"}}>{s.class}</td>
+<td><strong style={{color:"var(--gold)"}}>{avg(s)}%</strong></td>
+<td>{s.gpa}</td>
+<td><span className={badge ${s.status==="Pass"?"badge-pass":"badge-fail"}`}>{s.status}</span></td>
+</tr>
+))}
+</tbody>
+</table>
+</div>
+</>
+)}
+
+{/* Manage Results */}
+{activeTab==="results" && (
+<>
+<h2 style={{fontFamily:"var(--ff-display)",fontSize:"1.6rem",color:"var(--text)",marginBottom:"1.5rem"}}>Manage Student Results</h2>
+<div className="table-wrap">
+<table>
+<thead><tr><th>Student</th><th>Math</th><th>Science</th><th>English</th><th>History</th><th>Arts</th><th>Status</th><th>Edit</th></tr></thead>
+<tbody>
+{students.map(s=>(
+<tr key={s.id}>
+<td style={{fontFamily:"var(--ff-body)"}}>{s.name}</td>
+<td>{s.math}</td><td>{s.sci}</td><td>{s.eng}</td><td>{s.hist}</td><td>{s.art}</td>
+<td><span className={badge${s.status==="Pass"?"badge-pass":"badge-fail"}`}>{s.status}</span></td>
+<td><button onClick={()=>{setEditStudent(s);setEditMarks({math:s.math,sci:s.sci,eng:s.eng,hist:s.hist,art:s.art});}} style={{background:"none",border:"1px solid rgba(201,168,76,.3)",borderRadius:"2px",color:"var(--gold)",padding:".25rem .6rem",cursor:"pointer",fontSize:".72rem"}}>Edit</button></td>
+</tr>
+))}
+</tbody>
+</table>
+</div>
+{editStudent && (
+<div className="overlay" onClick={()=>setEditStudent(null)}>
+<div className="modal" onClick={e=>e.stopPropagation()}>
+<button className="modal-close" onClick={()=>setEditStudent(null)}>✕</button>
+<div className="modal-title">Edit Marks — {editStudent.name}</div>
+{["math","sci","eng","hist","art"].map(sub=>(
+<div key={sub} className="form-group">
+<label className="form-label">{{math:"Mathematics",sci:"Science",eng:"English",hist:"History",art:"Arts"}[sub]}</label>
+<input className="form-input" type="number" min={0} max={100} value={editMarks[sub]} onChange={e=>setEditMarks({...editMarks,[sub]:+e.target.value})}/>
+</div>
+))}
+<button className="btn-primary" style={{width:"100%",marginTop:".5rem"}} onClick={()=>{
+const newMath=editMarks.math,newSci=editMarks.sci,newEng=editMarks.eng,newHist=editMarks.hist,newArt=editMarks.art;
+const newAvg=Math.round((newMath+newSci+newEng+newHist+newArt)/5);
+const newGpa=parseFloat((newAvg/25).toFixed(1));
+setStudents(students.map(s=>s.id===editStudent.id?{...s,...editMarks,gpa:Math.min(4,newGpa),status:newAvg>=50?"Pass":"Fail"}:s));
+setEditStudent(null); save();
+}}>Save Changes</button>
+</div>
+</div>
+)}
+{saved && <div style={{position:"fixed",bottom:"2rem",right:"2rem",background:"var(--green)",color:"#fff",padding:".75rem 1.5rem",borderRadius:"4px",fontWeight:600,fontSize:".85rem",zIndex:300}}>✓ Saved successfully</div>}
+</>
+)}
+
+{/* Profile /}
+{activeTab==="profile" && (
+<>
+<h2 style={{fontFamily:"var(--ff-display)",fontSize:"1.6rem",color:"var(--text)",marginBottom:"1.5rem"}}>My Profile</h2>
+<div className="grid-2" style={{gap:"1.5rem"}}>
+<div>
+<div className="form-group">
+<label className="form-label">Display Photo</label>
+<div style={{display:"flex",alignItems:"center",gap:"1rem"}}>
+<div className="avatar-upload" style={{position:"relative",width:80,height:80}}>
+<Avatar name={editTeacher.name} photo={editTeacher.photo} size={80} gold/>
+<div className="avatar-overlay" style={{position:"absolute",inset:0,borderRadius:"50%",background:"rgba(0,0,0,.55)",display:"flex",alignItems:"center",justifyContent:"center",opacity:0,transition:"opacity .2s",fontSize:".6rem",color:"#fff",textAlign:"center",cursor:"pointer"}} onMouseEnter={e=>e.currentTarget.style.opacity=1} onMouseLeave={e=>e.currentTarget.style.opacity=0}>📷<br/>Upload</div>
+<input type="file" accept="image/" style={{position:"absolute",inset:0,opacity:0,cursor:"pointer"}} onChange={e=>{const f=e.target.files[0];if(f){const r=new FileReader();r.onload=ev=>setEditTeacher({...editTeacher,photo:ev.target.result});r.readAsDataURL(f);}}}/>
+</div>
+<p style={{color:"var(--muted)",fontSize:".8rem"}}>Click the avatar to upload a photo.</p>
+</div>
+</div>
+<div className="form-group"><label className="form-label">Full Name</label><input className="form-input" value={editTeacher.name} onChange={e=>setEditTeacher({...editTeacher,name:e.target.value})}/></div>
+<div className="form-group"><label className="form-label">Subject / Department</label><input className="form-input" value={editTeacher.subject} onChange={e=>setEditTeacher({...editTeacher,subject:e.target.value})}/></div>
+<div className="form-group"><label className="form-label">Bio / Introduction</label><textarea className="form-input form-textarea" value={editTeacher.bio} onChange={e=>setEditTeacher({...editTeacher,bio:e.target.value})}/></div>
+<button className="btn-primary" onClick={save}>Save Profile</button>
+{saved && <span style={{marginLeft:"1rem",color:"var(--green)",fontSize:".85rem"}}>✓ Saved</span>}
+</div>
+<div>
+<div className="profile-card" style={{maxWidth:"300px"}}>
+<div className="profile-banner"/>
+<div style={{display:"flex",justifyContent:"center"}}><Avatar name={editTeacher.name} photo={editTeacher.photo} size={72} gold/></div>
+<div className="profile-body">
+<div className="profile-name">{editTeacher.name}</div>
+<div className="profile-role">{editTeacher.subject}</div>
+<p className="profile-bio">{editTeacher.bio}</p>
+<div className="profile-stats">
+<div className="p-stat"><div className="p-stat-num">{editTeacher.exp}</div><div className="p-stat-lbl">Experience</div></div>
+<div className="p-stat"><div className="p-stat-num">{editTeacher.classes}</div><div className="p-stat-lbl">Classes</div></div>
+<div className="p-stat"><div className="p-stat-num">{editTeacher.students}</div><div className="p-stat-lbl">Students</div></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</>
+)}
+
+{/* Announcements */}
+{activeTab==="announce" && (
+<>
+<h2 style={{fontFamily:"var(--ff-display)",fontSize:"1.6rem",color:"var(--text)",marginBottom:"1.5rem"}}>Announcements</h2>
+{ANNOUNCEMENTS.map(a=>(
+<div key={a.id} className="announce-item">
+<div className="announce-date">{a.date}</div>
+<div className="announce-title">{a.title}</div>
+<div className="announce-body">{a.body}</div>
+</div>
+))}
+<div style={{marginTop:"1.5rem"}}>
+<h3 style={{fontFamily:"var(--ff-display)",fontSize:"1rem",color:"var(--text)",marginBottom:"1rem"}}>Post New Announcement</h3>
+<div className="form-group"><label className="form-label">Title</label><input className="form-input" placeholder="Announcement title…"/></div>
+<div className="form-group"><label className="form-label">Body</label><textarea className="form-input form-textarea" placeholder="Write your message…"/></div>
+<button className="btn-primary">Post Announcement</button>
+</div>
+</>
+)}
+</div>
+</div>
+</div>
+);
+}
+
+// ABOUT PAGE
+function AboutPage() {
+return (
+<div className="section" style={{paddingTop:"5rem",maxWidth:"900px"}}>
+<p className="section-tag">Our Story</p>
+<h2 className="section-title">About The Lycium</h2>
+<div className="divider"/>
+<p style={{fontFamily:"var(--ff-body)",fontSize:"1.15rem",color:"var(--muted)",lineHeight:1.85,marginBottom:"2rem"}}>
+The Lycium was founded in 2010 with a singular vision: to create an academic institution where every student's potential is recognised, measured, and nurtured. Named after Aristotle's famous school in Athens, The Lycium stands as a beacon of intellectual rigour and holistic development.
+</p>
+<p style={{fontFamily:"var(--ff-body)",fontSize:"1.1rem",color:"var(--muted)",lineHeight:1.8,marginBottom:"2rem"}}>
+Our digital portal extends this philosophy into the modern era — providing students, teachers, and families with a transparent, real-time window into academic progress. We believe that informed learners are empowered learners.
+</p>
+<div className="grid-3" style={{marginTop:"2rem"}}>
+{[["🏛","Our Mission","To cultivate curious minds through excellence in teaching, transparent assessment, and a culture of lifelong learning."],["🌟","Our Vision","A future where every student graduates with confidence, critical thinking, and the tools to shape the world."],["🤝","Our Values","Integrity, excellence, inclusion, and innovation guide everything we do — from the classroom to the community."]].map(([ic,t,d])=>(
+<div key={t} className="card reveal">
+<div className="card-icon">{ic}</div>
+<div className="card-title">{t}</div>
+<p className="card-text">{d}</p>
+</div>
+))}
+</div>
+</div>
+);
+}
+
+// ── ROOT APP ──────────────────────────────────────────────────────────────────
+export default function App() {
+const [splash, setSplash] = useState(true);
+const [page, setPage] = useState("home");
+const [pageData, setPageData] = useState(null);
+
+useEffect(()=>{ setTimeout(()=>setSplash(false), 3200); }, []);
+
+useEffect(()=>{
+const els = document.querySelectorAll(".reveal");
+const obs = new IntersectionObserver(entries=>{
+entries.forEach(e=>{ if(e.isIntersecting) e.target.classList.add("visible"); });
+},{threshold:.1});
+els.forEach(el=>obs.observe(el));
+return ()=>obs.disconnect();
+});
+
+const navigate = (pg, data=null) => { setPage(pg); setPageData(data); window.scrollTo({top:0,behavior:"smooth"}); };
+
+const navLinks = [
+{id:"home",label:"Home"},
+{id:"search",label:"Results"},
+{id:"students",label:"Students"},
+{id:"teachers",label:"Faculty"},
+{id:"about",label:"About"},
+ ];
+
+return (
+<>
+<FontLoader/>
+<style>{CSS}</style>
+
+{/* Splash */}
+<div className={splash ${splash?"":"hide"}`}>
+<div className="splash-logo">THE LYCIUM</div>
+<div className="splash-sub">Inspiring Excellence Since 2010</div>
+<div className="splash-line"/>
+<div className="splash-bar"><div className="splash-bar-fill"/></div>
+</div>
+
+{/* Nav */}
+{!splash && (
+<>
+<nav className="nav">
+<div className="nav-brand" onClick={()=>navigate("home")}>THE LYCIUM</div>
+<div className="nav-links">
+{navLinks.map(l=>(
+<span key={l.id} className={nav-link${page===l.id?"active":""}`} onClick={()=>navigate(l.id)}>{l.label}</span>
+))}
+<button className="nav-btn" onClick={()=>navigate("teacher-login")}>Teacher Login</button>
+</div>
+</nav>
+
+{/* Pages */}
+{page==="home" && <HomePage navigate={navigate}/>}
+{page==="search" && <SearchPage/>}
+{page==="students" && <StudentsPage/>}
+{page==="teachers" && <TeachersPage navigate={navigate}/>}
+{page==="teacher-login" && <TeacherLoginPage navigate={navigate}/>}
+{page==="teacher-dashboard" && <TeacherDashboard teacher={pageData} navigate={navigate}/>}
+{page==="about" && <AboutPage/>}
+
+{/* Footer */}
+{page!=="teacher-dashboard" && (
+<footer style={{background:"var(--dark2)",borderTop:"1px solid rgba(201,168,76,.12)",padding:"2.5rem 2rem",textAlign:"center",marginTop:"4rem"}}>
+<div style={{fontFamily:"var(--ff-display)",color:"var(--gold)",fontSize:"1rem",letterSpacing:".25em",marginBottom:".5rem"}}>THE LYCIUM</div>
+<p style={{color:"var(--muted)",fontSize:".78rem",letterSpacing:".06em"}}>© 2026 The Lycium Educational Institute · All Rights Reserved</p>
+<div style={{display:"flex",gap:"1.5rem",justifyContent:"center",marginTop:"1rem",fontSize:".75rem",color:"var(--muted)"}}>
+{navLinks.map(l=><span key={l.id} style={{cursor:"pointer",transition:"color .2s"}} onClick={()=>navigate(l.id)} onMouseEnter={e=>e.currentTarget.style.color="var(--gold)"} onMouseLeave={e=>e.currentTarget.style.color="var(--muted)"}>{l.label}</span>)}
+</div>
+</footer>
+)}
+</>
+)}
+</>
+);
+}
